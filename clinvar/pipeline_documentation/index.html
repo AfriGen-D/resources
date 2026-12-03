@@ -1,0 +1,620 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ClinVar Pipeline Explained</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600;7..72,700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a technical explainer for colleagues, examiners and new readers of the repo
+   IDEA a scientific plate: one large figure per stage, labels on the drawing, text beside it
+   PICTURE the whole pipeline as a transit map (stations = notebooks, branches = MONDO run, stress test, validation), then one drawing per stage
+   COLOUR white ground, ink, prussian blue for the MedGen line, carmine for what matters, fixed category fills
+   TYPE Literata display + Literata text, Inter for figures and tables
+   LAYOUT title and finding across the top, map full width beneath; each stage = text column beside its figure; stacks under 760px */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1217);--ink:light-dark(#10131a,#e7e9ee);--mute:light-dark(#555d6b,#a3abb8);--rule:light-dark(#d8dce4,#2b313c);--pale:light-dark(#eef3f9,#161c25);--pru:light-dark(#0b4f8a,#79b6f0);--car:light-dark(#c1121f,#ff6b73);--pruf:light-dark(#dbe8f5,#1b3050);--carf:light-dark(#fbe3e5,#4a1c22)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:64px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 Literata,Georgia,serif;overflow-x:clip}
+h1,h2,h3{font-weight:600;line-height:1.08;letter-spacing:-.02em;text-wrap:balance;margin:0}
+h1{font-size:clamp(32px,4.6vw,52px);max-width:22ch}
+h2{font-size:clamp(25px,3vw,34px);margin-bottom:14px;max-width:30ch}
+h3{font-size:19px;margin:22px 0 6px}
+p{margin:0 0 14px;max-width:68ch}
+a{color:var(--pru)}
+code{font:14px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--pale);padding:1px 5px;border-radius:3px;overflow-wrap:anywhere}
+table,.nav,.kf,.btn,figcaption,.read,.sans{font-family:Inter,system-ui,sans-serif}
+.band{padding-block:clamp(28px,4vw,60px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.top{border-bottom:1px solid var(--rule)}
+.lede{font-size:19px;max-width:62ch;margin-top:14px}
+.kfs{display:grid;grid-template-columns:repeat(auto-fit,minmax(10.5em,1fr));margin:26px 0 8px;border-top:2px solid var(--ink)}
+.kf{padding:12px 14px 10px 0;font-size:14px;color:var(--mute)}
+.kf b{display:block;font:600 clamp(24px,2.6vw,30px)/1.1 Literata,serif;color:var(--ink);white-space:nowrap;letter-spacing:-.01em}
+.kf b.c{color:var(--car)}
+.nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--rule);display:flex;gap:4px;overflow-x:auto;padding:6px max(5vw,16px);font-size:14px;scrollbar-width:thin}
+.nav a{flex:none;text-decoration:none;color:var(--ink);padding:10px;border-radius:4px}
+.nav a:hover,.nav a:focus-visible{background:var(--pale);outline:none}
+.scrollx{overflow-x:auto;-webkit-overflow-scrolling:touch}
+figure{margin:0}
+figcaption{font-size:14px;color:var(--mute);margin-top:10px;max-width:80ch}
+svg{display:block}
+svg text{font-family:Inter,system-ui,sans-serif;fill:currentColor;paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round}
+.map svg{min-width:900px;width:100%;height:auto}
+.legend{display:flex;flex-wrap:wrap;gap:6px 20px;font:14px Inter,sans-serif;color:var(--mute);margin-top:8px}
+.legend i{display:inline-block;width:26px;height:0;border-top:5px solid;vertical-align:middle;margin-right:6px}
+.stage{border-top:1px solid var(--rule)}
+.alt{background:var(--pale)}
+.alt svg text{stroke:var(--pale)}
+.two{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:clamp(20px,4vw,56px);align-items:start}
+.two.r{grid-template-columns:minmax(0,6fr) minmax(0,5fr)}
+.nb{font:500 13px Inter,sans-serif;color:var(--pru);margin-bottom:8px;display:block}
+.fig svg{width:100%;height:auto}
+.panel{background:var(--bg);border:1px solid var(--rule);border-radius:6px;padding:16px}
+.panel svg text{stroke:var(--bg)}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:7px 10px 7px 0;border-bottom:1px solid var(--rule);vertical-align:top}
+th{font-weight:600;border-bottom:1.5px solid var(--ink)}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.bars{font:14px Inter,sans-serif;display:grid;gap:7px}
+.bar{display:grid;grid-template-columns:minmax(8em,13em) minmax(0,1fr) 6.5em;gap:10px;align-items:center}
+.bar .t{height:20px;background:var(--rule);border-radius:2px;position:relative}
+.bar .t span{position:absolute;inset:0 auto 0 0;background:var(--pru);border-radius:2px}
+.bar .t span.c{background:var(--car)}
+.bar .v{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.sub{font:600 13px Inter,sans-serif;color:var(--mute);margin:14px 0 2px}
+.note{font:13px Inter,sans-serif;color:var(--mute);margin-top:6px}
+.dots{font:14px Inter,sans-serif}
+.drow{display:grid;grid-template-columns:minmax(8em,11em) minmax(0,1fr);gap:12px;align-items:center;padding:20px 0 8px;border-bottom:1px solid var(--rule)}
+.track{position:relative;height:30px}
+.track::before{content:"";position:absolute;left:0;right:0;top:15px;border-top:1px solid var(--rule)}
+.track.ax{height:16px}
+.track.ax::before{display:none}
+.track.ax span{position:absolute;transform:translateX(-50%);font-size:12px;color:var(--mute)}
+.drow.ax{border:0;padding-top:4px}
+.dot{position:absolute;top:7px;width:16px;height:16px;margin-left:-8px;border-radius:50%;border:2px solid var(--pru);background:var(--bg)}
+.dot.on{background:var(--car);border-color:var(--car)}
+.dot span{position:absolute;top:-19px;left:50%;transform:translateX(-50%);font-size:12px;white-space:nowrap;color:var(--mute)}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.btn{font-size:15px;min-height:44px;padding:8px 16px;border:1.5px solid var(--pru);background:var(--bg);color:var(--pru);border-radius:22px;cursor:pointer}
+.btn[aria-pressed=true]{background:var(--pru);color:var(--bg)}
+.btn:focus-visible{outline:3px solid var(--car);outline-offset:2px}
+.read{display:grid;grid-template-columns:repeat(auto-fit,minmax(8.5em,1fr));gap:10px 16px;font-size:14px;color:var(--mute);margin-top:10px}
+.read b{display:block;font:600 22px Literata,serif;color:var(--ink);font-variant-numeric:tabular-nums}
+.read b.c{color:var(--car)}
+.verdict{font:500 15px Inter,sans-serif;margin-top:12px}
+.toy .e{stroke:currentColor;stroke-opacity:.28;stroke-width:1.5}
+.toy .e.hi{stroke:var(--pru);stroke-opacity:1;stroke-width:2.5}
+.toy .e.sh{stroke:var(--car);stroke-opacity:1;stroke-width:3.5}
+.toy .v circle{fill:var(--bg);stroke:currentColor;stroke-width:1.5}
+.toy .v.sh circle{fill:var(--car);stroke:var(--car)}
+.toy .v.sh text{fill:#fff;stroke:none}
+.toy .d rect{fill:var(--pruf);stroke:var(--pru);stroke-width:1.5}
+.toy .d text{stroke:none}
+.toy .d.hi rect{fill:var(--pru)}
+.toy .d.hi text{fill:var(--bg)}
+.toy .pe{stroke:var(--pru);stroke-linecap:round}
+.toy .pe.hi{stroke:var(--car)}
+.cat{display:inline-block;padding:1px 8px;border-radius:3px;border:1.5px solid;color:#10131a;font:500 13px Inter,sans-serif;white-space:nowrap}
+.ca{background:#f6c6ac;border-color:#b5764a}.cv{background:#b3e5a1;border-color:#5a9142}.ne{background:#ffff00;border-color:#8f8f00}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(16em,1fr));gap:20px}
+.card{border-top:2px solid var(--ink);padding-top:10px}
+.card h3{margin-top:0}
+.card p{font-size:16px}
+.card svg{width:100%;height:auto;margin-bottom:8px}
+details{border-top:1px solid var(--rule);padding:12px 0}
+summary{cursor:pointer;font:600 18px Literata,serif;min-height:44px;display:flex;align-items:center}
+summary:focus-visible{outline:3px solid var(--car)}
+.foot{font:14px Inter,sans-serif;color:var(--mute);border-top:1px solid var(--rule)}
+@media(max-width:760px){.two,.two.r{grid-template-columns:minmax(0,1fr)}.bar{grid-template-columns:minmax(7em,9em) minmax(0,1fr) 5.8em}.drow{grid-template-columns:minmax(0,1fr)}.drow.ax>span:first-child{display:none}}
+@media(max-width:600px){body{font-size:16px}table{font-size:13px}th,td{padding:6px 6px 6px 0}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--rule)}.stack td{display:grid;grid-template-columns:6.5em minmax(0,1fr);gap:8px;border:0;padding:2px 0;text-align:left;white-space:normal}.stack td::before{content:attr(data-l);color:var(--mute)}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:no-preference){.token{animation:run 9s linear infinite}}
+@keyframes run{from{offset-distance:0%}to{offset-distance:100%}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="band top"><div class="wrap">
+<h1>From 9 million ClinVar rows to 142 disease families and a long fringe</h1>
+<p class="lede">Two diseases are linked when the same disease-causing variant (or gene) is reported for both. Do that for every pair, find the tightly knit groups, and you get a map of which diseases share their genetic roots. This page walks the whole pipeline, one drawing per stage, with the real counts from the 06 aug 2026 ClinVar download.</p>
+<div class="kfs">
+<div class="kf"><b>9,035,842</b>raw rows in <code>variant_summary.txt</code></div>
+<div class="kf"><b>286,393</b>pathogenic alleles in the graph</div>
+<div class="kf"><b>10,090</b>diseases (MedGen concepts)</div>
+<div class="kf"><b>37,998</b>disease pairs sharing an allele</div>
+<div class="kf"><b>142</b>modules of ≥ 5 diseases hold 65.4% of them</div>
+<div class="kf"><b class="c">0.534</b>NMI against hand labels (chance 0.195)</div>
+</div>
+</div></header>
+
+<section class="band" id="map"><div class="wrap">
+<h2>The whole pipeline is one line with three branches</h2>
+<p>Read it left to right. Each station is a notebook; the number beside it is what that step produces. The blue main line is the MedGen run. The red line is a second run keyed on MONDO terms. The dashed spurs check the result rather than build it.</p>
+<figure class="map">
+<div class="scrollx">
+<svg viewBox="0 0 1200 420" role="img" aria-label="Pipeline transit map: raw ClinVar file, filter, link to diseases, two bipartite graphs, projection to disease pairs, Leiden modules, centrality, interactive views; with a MONDO branch, an umbrella stress-test loop, a raw survey spur and a clinical validation spur.">
+<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+<path d="M60 210H1140" stroke="var(--pru)" stroke-width="9" stroke-linecap="round" fill="none"/>
+<path d="M340 210V330q0 20 20 20H960" stroke="var(--car)" stroke-width="7" fill="none" stroke-linecap="round"/>
+<path d="M660 196V110q0-20 20-20H960q20 0 20 20V194" stroke="currentColor" stroke-width="2.5" stroke-dasharray="7 6" fill="none" marker-end="url(#ah)"/>
+<path d="M165 210V112" stroke="currentColor" stroke-width="2.5" stroke-dasharray="7 6" fill="none"/>
+<path d="M820 224V305H880" stroke="currentColor" stroke-width="2.5" stroke-dasharray="7 6" fill="none" marker-end="url(#ah)"/>
+<circle class="token" r="7" fill="var(--car)" style="offset-path:path('M60 210H1140')"/>
+<g font-size="13">
+<text x="165" y="100" text-anchor="middle" font-weight="600">0.1 Raw survey</text><text x="165" y="82" text-anchor="middle" fill="var(--mute)">read-only, measures</text>
+<text x="820" y="78" text-anchor="middle" font-weight="600">1.8 Re-run without umbrella terms</text>
+<text x="888" y="303" font-weight="600">1.9 / 1.10 Check against</text><text x="888" y="320" font-weight="600">93 hand labels</text>
+<text x="360" y="378" font-weight="600" fill="var(--car)">1.1-mondo → 1.2–1.5 on MONDO ids</text><text x="360" y="396" fill="var(--mute)">274,813 alleles · 8,298 diseases · 3,198 modules</text>
+<text x="980" y="378" text-anchor="middle" font-weight="600" fill="var(--car)">1.11 Meaning check</text><text x="980" y="396" text-anchor="middle" fill="var(--mute)">434 of 590 modules flagged</text>
+</g>
+<g id="stations" font-size="13"></g>
+</svg>
+</div>
+<figcaption>Stations carry their notebook number. The red token runs the main line every nine seconds (it stays still if your system asks for reduced motion).</figcaption>
+</figure>
+<div class="legend"><span><i style="border-color:var(--pru)"></i>MedGen run (the result)</span><span><i style="border-color:var(--car)"></i>MONDO run (meaning similarity)</span><span><i style="border-top:3px dashed currentColor"></i>checks and stress tests</span></div>
+</div></section>
+
+<nav class="nav" aria-label="Sections">
+<a href="#toy">Toy example</a><a href="#filter">Filter</a><a href="#bipartite">Bipartite</a><a href="#projection">Projection</a><a href="#modules">Modules</a><a href="#centrality">Centrality</a><a href="#umbrella">Stress test</a><a href="#validation">Validation</a><a href="#mondo">MONDO run</a><a href="#outputs">Outputs</a><a href="#notebooks">Notebooks</a><a href="#guards">Checks</a><a href="#limits">Limits &amp; decisions</a><a href="#glossary">Glossary</a>
+</nav>
+
+<section class="band stage alt" id="toy"><div class="wrap two r">
+<figure class="fig toy">
+<svg viewBox="0 0 760 320" role="img" aria-label="Toy example: nine variants linked to five diseases on the left; on the right the same diseases linked to each other when they share a variant, grouped into three modules.">
+<g font-size="13">
+<text x="200" y="22" text-anchor="middle" font-weight="600">Bipartite graph: variants × diseases</text>
+<text x="600" y="22" text-anchor="middle" font-weight="600">Projection: disease × disease</text>
+</g>
+<g id="tedges"></g><g id="tvars"></g><g id="tdis"></g>
+<line x1="425" y1="40" x2="425" y2="300" stroke="var(--rule)"/>
+<g id="proj"></g>
+</svg>
+<figcaption>Top row: variants 1–9. Bottom row: diseases A–E. A line means ClinVar reports that variant as pathogenic for that disease. Shaded pills on the right are the modules Leiden would find; line thickness is Jaccard.</figcaption>
+</figure>
+<div>
+<span class="nb">Keep this toy in mind: every stage below is this, scaled up</span>
+<h2>Two diseases are similar when they share variants</h2>
+<p>Picture a coat-check. Each variant is a ticket, each disease a coat. ClinVar tells us which tickets were issued for which coats. If two coats keep turning up on the same tickets, they probably belong together. The pipeline counts shared tickets for every pair of diseases, then sorts the coats onto racks.</p>
+<p>Pick a pair to see the arithmetic. The pipeline stores only three numbers per pair (shared, size of A, size of B) and derives every metric from them.</p>
+<div class="btns" id="pairbtns" role="group" aria-label="Choose a disease pair"></div>
+<div class="read" id="readout"></div>
+<p class="verdict" id="verdict"></p>
+</div>
+</div></section>
+
+<section class="band stage" id="filter"><div class="wrap">
+<span class="nb">Notebook 1.1 · link terms · 53 s</span>
+<h2>Filtering keeps 4% of the file, then splits each allele into one row per disease</h2>
+<div class="two">
+<div>
+<p>The raw file lists most variants once per genome build (GRCh37 and GRCh38), so keeping GRCh38 halves it. Then only <em>pathogenic</em> or <em>likely pathogenic</em> rows stay. The test is token membership over <code>[;/]</code>, not string equality, because 81,378 rows hold combined values like <code>Pathogenic/Likely pathogenic</code> that an equality test would silently drop.</p>
+<p>A variant is keyed by its <code>AlleleID</code>. One allele can be reported for several diseases, so the <code>PhenotypeIDS</code> column is exploded: one row becomes one row per (allele, disease). That is why the count goes <em>up</em> at the fifth bar, and why the unit changes from alleles to associations.</p>
+<p>Last, three “diseases” that are not diseases are removed by ID: <code>C3661900</code> <em>not provided</em>, <code>CN169374</code> <em>not specified</em>, <code>C2986382</code> <em>Variant of unknown significance</em>. Kept, <em>not provided</em> alone would be a hub joining a fifth of all variants to a statement about paperwork.</p>
+</div>
+<div>
+<div class="sub">Rows at each step (bar length on a log scale from 100,000)</div>
+<div class="bars" id="funnel"></div>
+<div class="sub" style="margin-top:20px">Alleles and diseases after the explode</div>
+<div class="scrollx"><table>
+<thead><tr><th>Step</th><th class="n">Associations</th><th class="n">Alleles</th><th class="n">Diseases</th></tr></thead>
+<tbody>
+<tr><td>Explode to (allele, disease)</td><td class="n">543,293</td><td class="n">343,850</td><td class="n">10,095</td></tr>
+<tr><td>Drop 2 unnamed concepts</td><td class="n">537,695</td><td class="n">338,383</td><td class="n">10,093</td></tr>
+<tr><td>Drop 3 placeholders</td><td class="n"><b>427,626</b></td><td class="n"><b>286,393</b></td><td class="n"><b>10,090</b></td></tr>
+</tbody></table></div>
+</div>
+</div>
+<figure class="fig" style="margin-top:28px">
+<div class="scrollx"><svg viewBox="0 0 1060 170" style="min-width:760px" role="img" aria-label="One ClinVar row with two MedGen IDs in PhenotypeIDS becomes two association rows, one per disease.">
+<defs><marker id="ah2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+<g font-size="13">
+<rect x="10" y="50" width="400" height="66" rx="5" fill="var(--pale)" stroke="var(--rule)"/>
+<text x="24" y="76" font-weight="600" style="stroke:var(--pale)">One ClinVar row</text>
+<text x="24" y="100" style="stroke:var(--pale)">AlleleID 12345 · PhenotypeIDS: MedGen:C1…, MedGen:C2…</text>
+<path d="M420 83H560" stroke="currentColor" stroke-width="2" marker-end="url(#ah2)"/>
+<text x="490" y="72" text-anchor="middle">explode</text>
+<rect x="570" y="22" width="290" height="46" rx="5" fill="var(--pruf)" stroke="var(--pru)"/>
+<text x="586" y="50" style="stroke:none">(12345, C1…) + name, Category</text>
+<rect x="570" y="98" width="290" height="46" rx="5" fill="var(--pruf)" stroke="var(--pru)"/>
+<text x="586" y="126" style="stroke:none">(12345, C2…) + name, Category</text>
+<text x="880" y="50" fill="var(--mute)">names from</text><text x="880" y="68" fill="var(--mute)">disease_names.txt</text>
+<text x="880" y="122" fill="var(--mute)">not MRCONSO: it can’t</text><text x="880" y="140" fill="var(--mute)">name any CN… concept</text>
+</g></svg></div>
+<figcaption>Illustrative IDs. The disease name is decoration; the MedGen CUI is the identity everywhere, so renaming a disease can never split or merge a node.</figcaption>
+</figure>
+<p style="margin-top:20px"><b>The cost nobody printed until the survey (0.1) measured it:</b> 51,989 alleles carry <em>only</em> placeholder concepts. Removing the placeholders removes those alleles from the graph entirely: 15.1% of the 343,850 annotated variants. Accepted, and recorded.</p>
+</div></section>
+
+<section class="band stage alt" id="bipartite"><div class="wrap two r">
+<figure class="fig">
+<svg viewBox="0 0 640 320" role="img" aria-label="The same associations at two resolutions. Three alleles in one gene G: at variant resolution diseases X and Y share no allele; at gene resolution they share gene G and become linked.">
+<g font-size="13">
+<text x="160" y="24" text-anchor="middle" font-weight="600">Variant resolution</text>
+<text x="480" y="24" text-anchor="middle" font-weight="600">Gene resolution</text>
+<line x1="320" y1="40" x2="320" y2="300" stroke="var(--rule)"/>
+<g stroke="currentColor" stroke-opacity=".5" stroke-width="1.6">
+<line x1="90" y1="103" x2="100" y2="226"/><line x1="160" y1="103" x2="220" y2="226"/><line x1="230" y1="103" x2="220" y2="226"/>
+<line x1="480" y1="108" x2="420" y2="226"/><line x1="480" y1="108" x2="540" y2="226"/>
+</g>
+<g fill="var(--bg)" stroke="currentColor" stroke-width="1.6"><circle cx="90" cy="90" r="13"/><circle cx="160" cy="90" r="13"/><circle cx="230" cy="90" r="13"/></g>
+<rect x="66" y="62" width="188" height="56" rx="28" fill="none" stroke="var(--car)" stroke-dasharray="5 4"/>
+<text x="160" y="50" text-anchor="middle" fill="var(--car)">3 alleles, all in gene G</text>
+<rect x="452" y="72" width="56" height="36" rx="6" fill="var(--carf)" stroke="var(--car)" stroke-width="1.6"/><text x="480" y="95" text-anchor="middle" font-weight="600" style="stroke:none">G</text>
+<g fill="var(--pruf)" stroke="var(--pru)" stroke-width="1.6"><rect x="74" y="226" width="52" height="30" rx="4"/><rect x="194" y="226" width="52" height="30" rx="4"/><rect x="394" y="226" width="52" height="30" rx="4"/><rect x="514" y="226" width="52" height="30" rx="4"/></g>
+<g style="stroke:none" text-anchor="middle"><text x="100" y="246">X</text><text x="220" y="246">Y</text><text x="420" y="246">X</text><text x="540" y="246">Y</text></g>
+<text x="160" y="290" text-anchor="middle">X and Y share no allele: no edge</text>
+<text x="480" y="290" text-anchor="middle" fill="var(--car)">X and Y share gene G: edge</text>
+</g></svg>
+<figcaption>Same three alleles, two resolutions. Genes coarsen the picture: more links, fewer isolated diseases, weaker separation between families.</figcaption>
+</figure>
+<div>
+<span class="nb">Notebooks 1.2 basic statistics · 1.3 bipartite graphs · 15 s</span>
+<h2>The same associations become two graphs: by allele and by gene</h2>
+<p>A <b>bipartite graph</b> has two kinds of node, and lines only ever run between kinds: variant to disease, never variant to variant. It is built twice: once with each allele as its own node, once with alleles pooled into their gene.</p>
+<table><thead><tr><th></th><th class="n">Variant</th><th class="n">Gene</th></tr></thead><tbody>
+<tr><td>Entity nodes</td><td class="n">286,393</td><td class="n">5,589</td></tr>
+<tr><td>Disease nodes</td><td class="n">10,090</td><td class="n">10,026</td></tr>
+<tr><td>Bipartite edges</td><td class="n">427,626</td><td class="n">25,106</td></tr>
+</tbody></table>
+<p style="margin-top:14px">The disease counts differ by exactly 64: diseases reachable only through a gene symbol that isn't a gene (the <code>-</code> sentinel, or prose like <code>covers 10 genes…</code>). 1.3 asserts the difference is 64 so nobody treats the two node sets as one.</p>
+<p><b>Why <code>AlleleID</code> and not the position?</b> 343,850 alleles sit on only 316,346 distinct <code>chr:start-stop</code> coordinates. Keying on the coordinate would fuse 27,504 different alleles (8.0%) into nodes that inherit each other's diseases.</p>
+</div>
+</div></section>
+
+<section class="band stage" id="projection"><div class="wrap">
+<span class="nb">Notebook 1.4 · projection · 6 s</span>
+<h2>Projection keeps one row per pair that shares something, and never builds the full matrix</h2>
+<div class="two">
+<div>
+<p>To go from the bipartite graph to a disease-only graph, take every variant and connect all the diseases it touches to each other. The pipeline does this with one sparse matrix multiply, <code>M · Mᵀ</code>, and keeps only pairs that share at least one entity.</p>
+<p>Each pair stores the triple <code>(NShared, SizeA, SizeB)</code>, written <i>n</i>, <i>a</i>, <i>b</i>. The four metrics are then just arithmetic:</p>
+<table><tbody>
+<tr><td><b>Jaccard</b></td><td><code>n / (a + b − n)</code></td><td>shared over union; symmetric</td></tr>
+<tr><td><b>OverlapAB</b></td><td><code>n / a</code></td><td>how much of A is in B</td></tr>
+<tr><td><b>OverlapBA</b></td><td><code>n / b</code></td><td>how much of B is in A</td></tr>
+<tr><td><b>OverlapMean</b></td><td><code>(n/a + n/b) / 2</code></td><td>the two directions, averaged</td></tr>
+</tbody></table>
+<p style="margin-top:14px"><b>The correctness proof is a counting identity.</b> A variant touching <i>k</i> diseases creates exactly C(<i>k</i>, 2) pairs. Sum that over all variants and you must get the sum of <code>NShared</code>. It holds exactly: 261,555 at variant resolution, 147,152 at gene. In the toy, variants 2, 3 and 6 each touch two diseases: 1 + 1 + 1 = 3 = 2 (A–B) + 1 (C–D).</p>
+</div>
+<div>
+<div class="sub">Pairs kept, out of every possible pair</div>
+<div class="bars">
+<div class="bar"><span>Variant: 37,998 of 50.9 M</span><div class="t"><span style="width:7.47%"></span></div><span class="v">0.0747%</span></div>
+<div class="bar"><span>Gene: 109,849 of 50.3 M</span><div class="t"><span style="width:21.86%"></span></div><span class="v">0.2186%</span></div>
+</div>
+<p class="note">Bar scale 0–1% so the slivers are visible.</p>
+<div class="sub" style="margin-top:18px">Disk cost: sparse pairs vs four dense CSVs</div>
+<div class="bars">
+<div class="bar"><span>Sparse, both resolutions</span><div class="t"><span class="c" style="width:.6%;min-width:4px"></span></div><span class="v">1.6 MB</span></div>
+<div class="bar"><span>Dense 10,090² × 4</span><div class="t"><span style="width:100%"></span></div><span class="v">1.33 GB</span></div>
+</div>
+<div class="sub" style="margin-top:18px">Isolates: diseases sharing nothing with any other</div>
+<div class="bars">
+<div class="bar"><span>Variant</span><div class="t"><span style="width:24%"></span></div><span class="v">2,421 · 24.0%</span></div>
+<div class="bar"><span>Gene</span><div class="t"><span style="width:11.2%"></span></div><span class="v">1,124 · 11.2%</span></div>
+</div>
+</div>
+</div>
+</div></section>
+
+<section class="band stage alt" id="modules"><div class="wrap">
+<span class="nb">Notebook 1.5 · cluster · 36 s</span>
+<h2>Leiden sorts diseases into modules; r = 1.0 was chosen by size, not by a score</h2>
+<div class="two">
+<div>
+<p><b>Leiden</b> is a community-detection algorithm. Think of a party where guests drift between rooms: it keeps moving each guest to whichever room holds more of their friends than chance would predict, until nobody wants to move. The <b>resolution</b> <i>r</i> sets how big a room may grow before splitting it pays. Low <i>r</i>, a few huge rooms; high <i>r</i>, many small ones.</p>
+<p>It runs on the <em>complete</em> pair table, weighted by Jaccard (and OverlapMean as a second view), with <code>seed = 42</code> and vertices built from sorted IDs so the result reproduces. Every partition is computed twice and compared.</p>
+<h3>Two ways of picking r that turned out to be wrong</h3>
+<p><b>The old sweep picked nothing.</b> <code>clinvar_work</code> chose <i>r</i> by maximising <code>quality()</code> over 16 values. But <code>quality()</code> has <i>r</i> inside its own formula: it fell from 3944.2 to 3822.1 without a single increase, so the “best” value is always the smallest one tested.</p>
+<p><b>Maximising modularity rewards a swallowed graph.</b> At <i>r</i> = 0.2 the largest gene/Jaccard module holds 26.5% of all linked diseases, the shadow of one umbrella hub. Instead <i>r</i> = 1.0 is chosen because it gives the smallest largest module (about 10%) and the most readable modules (142 / 102 / 93 with ≥ 5 diseases).</p>
+</div>
+<div>
+<div class="sub">Largest module as a share of linked diseases, at each r (red = chosen)</div>
+<div class="dots panel" id="leiden"></div>
+<div class="sub" style="margin-top:16px">At r = 1.0</div>
+<div class="scrollx"><table><thead><tr><th>Graph</th><th class="n">Modules</th><th class="n">≥ 5</th><th class="n">Largest</th><th class="n">Modularity</th></tr></thead><tbody id="leidentab"></tbody></table></div>
+<p class="note" style="font-size:14px">QC: the breast/ovarian cancer family (4 concepts) lands in one module in all 9 runs.</p>
+</div>
+</div>
+<div style="margin-top:28px">
+<div>
+<h3 style="margin-top:0">What the modules look like: a few big families and a long fringe</h3>
+<p>Of the 3,010 modules at variant/Jaccard, 2,421 are a single isolated disease (80.4%). Only 142 hold five or more diseases, but those 142 cover 65.4% of all disease nodes; the other 2,868 modules share the remaining 3,490. The big families are linked to each other too: each of the 12 largest touches between 33 and 239 other modules.</p>
+<p>Variant resolution separates families better; gene resolution connects more. Modularity is 0.544 against 0.447, while genes give 2.9× the pairs (109,849 vs 37,998) and 55.6% of gene pairs have one disease's gene set nested inside the other's, against 14.0% at variant resolution. That is a trade, not a reason to prefer one.</p>
+</div>
+</div>
+<div class="two" style="margin-top:20px">
+<div>
+<h3 style="margin-top:0">A guard that checks the weight is a similarity, not a distance</h3>
+<p>A similarity and a distance both live in [0, 1] and both look fine. Feed Leiden a distance and it groups the <em>least</em> related diseases, silently. The guard holds <code>(SizeA, SizeB)</code> fixed and checks that the weight rises as <code>NShared</code> rises: the correlation is exactly +1 (17,464 informative pairs at variant resolution). Then it runs the same check on <code>1 − weight</code> and asserts that it <em>fails</em>. A guard that passes both a thing and its opposite tests nothing.</p>
+<p>The obvious version, plain correlation with <code>NShared</code>, came out −0.068 for gene Jaccard, a true similarity, because 9,301 one-gene pairs sit at Jaccard 1.0. It would have halted a correct run.</p>
+</div>
+<figure class="fig panel">
+<svg viewBox="0 0 460 250" role="img" aria-label="Inside one size stratum, Jaccard rises with the shared count while one minus Jaccard falls.">
+<g font-size="13">
+<line x1="50" y1="210" x2="430" y2="210" stroke="currentColor"/><line x1="50" y1="210" x2="50" y2="30" stroke="currentColor"/>
+<text x="240" y="240" text-anchor="middle">NShared, with SizeA and SizeB held fixed</text>
+<text x="40" y="34" text-anchor="end">1</text><text x="40" y="214" text-anchor="end">0</text>
+<polyline points="70,190 160,152 250,110 340,64 410,36" fill="none" stroke="var(--pru)" stroke-width="3"/>
+<polyline points="70,50 160,88 250,130 340,176 410,204" fill="none" stroke="var(--car)" stroke-width="3" stroke-dasharray="7 5"/>
+<g fill="var(--pru)"><circle cx="70" cy="190" r="4"/><circle cx="160" cy="152" r="4"/><circle cx="250" cy="110" r="4"/><circle cx="340" cy="64" r="4"/><circle cx="410" cy="36" r="4"/></g>
+<text x="300" y="44" text-anchor="end" fill="var(--pru)" font-weight="600">Jaccard: ρ = +1, pass</text>
+<text x="300" y="196" text-anchor="end" fill="var(--car)" font-weight="600">1 − Jaccard: ρ = −1, must fail</text>
+</g></svg>
+</figure>
+</div>
+</div></section>
+
+<section class="band stage" id="centrality"><div class="wrap">
+<span class="nb">Notebook 1.6 · module centrality · 427 s</span>
+<h2>Bridges are found by counting neighbouring modules, not by betweenness alone</h2>
+<p>For each disease the pipeline computes degree, strength (sum of edge weights), closeness (only inside the 7,014-disease giant component, left empty elsewhere) and <b>betweenness</b>: the share of shortest paths through the graph that pass through that disease. Then it rolls them up per module.</p>
+<div class="grid3" style="margin-top:18px">
+<figure class="card">
+<svg viewBox="0 0 360 210" role="img" aria-label="A pendant stalk hanging off a big component has high betweenness but touches only one or two modules.">
+<g font-size="13">
+<ellipse cx="110" cy="105" rx="90" ry="70" fill="var(--pruf)" stroke="var(--pru)"/>
+<text x="110" y="110" text-anchor="middle" style="stroke:none">giant component</text>
+<g stroke="currentColor" stroke-width="2"><line x1="200" y1="105" x2="250" y2="105"/><line x1="250" y1="105" x2="300" y2="80"/><line x1="250" y1="105" x2="300" y2="135"/></g>
+<circle cx="250" cy="105" r="10" fill="var(--car)"/><circle cx="300" cy="80" r="7" fill="var(--bg)" stroke="currentColor"/><circle cx="300" cy="135" r="7" fill="var(--bg)" stroke="currentColor"/>
+<text x="250" y="172" text-anchor="middle">pendant stalk</text><text x="250" y="190" text-anchor="middle" fill="var(--mute)">high betweenness · NbrMod 2</text>
+</g></svg>
+<h3>Looks like a bridge, isn't one</h3>
+<p>A disease holding two pendants onto the giant component sits on about 2 × 7,012 shortest paths: high betweenness, bridging nothing. No module of 20 diseases or fewer touches more than 2 neighbouring modules.</p>
+</figure>
+<figure class="card">
+<svg viewBox="0 0 360 210" role="img" aria-label="A real connector touches many different modules.">
+<g font-size="13">
+<g stroke="currentColor" stroke-width="2"><line x1="180" y1="100" x2="80" y2="45"/><line x1="180" y1="100" x2="290" y2="45"/><line x1="180" y1="100" x2="70" y2="150"/><line x1="180" y1="100" x2="300" y2="150"/><line x1="180" y1="100" x2="180" y2="30"/></g>
+<g stroke-width="1.5"><circle cx="80" cy="45" r="16" fill="var(--pruf)" stroke="var(--pru)"/><circle cx="290" cy="45" r="16" fill="var(--carf)" stroke="var(--car)"/><circle cx="70" cy="150" r="16" fill="#b3e5a1" stroke="#5a9142"/><circle cx="300" cy="150" r="16" fill="#f6c6ac" stroke="#b5764a"/><circle cx="180" cy="30" r="16" fill="var(--pale)" stroke="currentColor"/></g>
+<circle cx="180" cy="100" r="11" fill="var(--car)"/>
+<text x="180" y="180" text-anchor="middle">connector</text><text x="180" y="198" text-anchor="middle" fill="var(--mute)">NbrMod 5</text>
+</g></svg>
+<h3>NbrMod: modules a disease touches</h3>
+<p>Count the distinct modules among a disease's neighbours. The real connectors that survive this test are mid-size gene-resolution families: connective tissue / short stature (115 diseases, 39 modules touched), male infertility (60, 21), immunodeficiency (87, 15).</p>
+</figure>
+<figure class="card">
+<svg viewBox="0 0 360 210" role="img" aria-label="If similarity is passed as a networkx weight it is treated as a cost, so the shortest path runs through the weakest links.">
+<g font-size="13">
+<path d="M40 105Q180 15 320 105" fill="none" stroke="var(--pru)" stroke-width="5"/>
+<path d="M40 105Q180 195 320 105" fill="none" stroke="var(--car)" stroke-width="2" stroke-dasharray="6 4"/>
+<circle cx="40" cy="105" r="10" fill="var(--bg)" stroke="currentColor" stroke-width="2"/><circle cx="320" cy="105" r="10" fill="var(--bg)" stroke="currentColor" stroke-width="2"/><circle cx="180" cy="60" r="8" fill="var(--pru)"/><circle cx="180" cy="150" r="8" fill="var(--car)"/>
+<text x="180" y="38" text-anchor="middle" fill="var(--pru)">similar: 0.9 + 0.9 = 1.8</text>
+<text x="180" y="180" text-anchor="middle" fill="var(--car)">dissimilar: 0.1 + 0.1 = 0.2</text>
+<text x="180" y="202" text-anchor="middle" fill="var(--mute)">Dijkstra picks the smaller sum</text>
+</g></svg>
+<h3>The weight-as-cost trap</h3>
+<p>In <code>networkx</code>, <code>weight=</code> means cost. Pass a similarity and every shortest path runs through the <em>least</em> similar diseases. Nothing errors. So betweenness is computed unweighted, as in <code>clinvar_work</code>.</p>
+</figure>
+</div>
+<p style="margin-top:18px">Betweenness is exact at variant resolution (166 s, after a timed probe). At gene resolution it is sampled (<code>k = 1000</code>); measured on the variant graph, that sampling deviates by a median 49.0% and recovers 18 of the top 20, so gene-level module betweenness is an ordering, not a measurement. Spearman ρ(degree, betweenness) is 0.694 at variant and 0.567 at gene: related, but a different ranking.</p>
+</div></section>
+
+<section class="band stage alt" id="umbrella"><div class="wrap two">
+<div>
+<span class="nb">Notebook 1.8 · umbrella sensitivity</span>
+<h2>Removing catch-all terms makes the modules sharper, so the structure is real</h2>
+<p>Some ClinVar “diseases” are umbrellas: <em>Inborn genetic diseases</em> (<code>C0950123</code>) shares a gene with 51.8% of all diseases. If the modules were only those umbrellas gluing things together, removing them should wreck the partition. 1.8 re-runs 1.4–1.6 twice. <b>Tier A</b> drops the four explicit catch-alls (38,785 alleles). <b>Tier B</b> also drops 30 curated organ-system abstractions (568 more alleles).</p>
+<p>Modularity <em>rises</em>. The umbrellas were edges between families, so removing them leaves cleaner families. What they did distort was centrality: the top bridge drops from <em>Inborn genetic diseases</em> (betweenness 0.287, touching 229 modules) to <em>Intellectual disability</em> (0.063, touching 70). And one module, the neurodevelopmental one, was the umbrella itself: it scatters across 143 pieces.</p>
+<p>Epilepsy looks dissolved, but 83% of it moved as one block into the neurodevelopmental module: the umbrellas held the two <em>apart</em>.</p>
+</div>
+<div class="panel">
+<div class="sub" style="margin-top:0">Baseline → Tier B (each row on its own scale)</div>
+<div class="dots" id="umb"></div>
+<div class="sub" style="margin-top:18px">Variant pairs lost</div>
+<div class="bars">
+<div class="bar"><span>Tier A, 4 concepts</span><div class="t"><span class="c" style="width:74%"></span></div><span class="v">11.1%</span></div>
+<div class="bar"><span>Tier B, 34 concepts</span><div class="t"><span class="c" style="width:85.3%"></span></div><span class="v">12.8%</span></div>
+</div>
+<p class="note">Bar scale 0–15%. Four concepts carry 86% of the loss.</p>
+</div>
+</div></section>
+
+<section class="band stage" id="validation"><div class="wrap">
+<span class="nb">Notebooks 1.9 disease categories · 1.10 category graph</span>
+<h2>The modules agree with hand-assigned clinical labels far beyond chance</h2>
+<div class="two">
+<div>
+<p>93 diseases carry a hand label: <span class="cat ca">cancer</span> 39, <span class="cat cv">cardiovascular</span> 20, <span class="cat ne">neurological</span> 34. The modules were built without ever seeing these labels. Do they line up?</p>
+<p><b>Normalised mutual information</b> (NMI) scores agreement between two groupings: 0 means unrelated, 1 means identical. Shuffling the labels 2,000 times shows what chance gives: 0.1954 ± 0.0206, never above 0.2719. The real value is 0.5344, z = 16.5.</p>
+<p>The caveat, stated in the report: the labelled diseases are hubs (median degree 66 against 3). They are 0.92% of disease nodes but 14.89% of associations, so this validates the big families, not the fringe.</p>
+</div>
+<figure>
+<svg id="nmi" viewBox="0 0 560 230" role="img" aria-label="Permutation null for NMI centred at 0.195; observed NMI 0.534 sits far to the right." style="width:100%;height:auto"></svg>
+<figcaption>Null drawn as a normal curve with the permutation mean and spread; the dashed tick is the largest of the 2,000 shuffles.</figcaption>
+</figure>
+</div>
+<div class="two" style="margin-top:26px">
+<div>
+<div class="sub">Edge density in the projection, among the 93</div>
+<div class="bars">
+<div class="bar"><span>Within a category</span><div class="t"><span style="width:100%"></span></div><span class="v">0.3210</span></div>
+<div class="bar"><span>Between categories</span><div class="t"><span class="c" style="width:15.2%"></span></div><span class="v">0.0488</span></div>
+</div>
+<p class="note" style="font-size:14px">6.6× denser within. Size-weighted purity over the 10 modules holding 2+ labels: 0.921.</p>
+</div>
+<div><div class="scrollx"><table><thead><tr><th>Module</th><th class="n">Cancer</th><th class="n">Cardio</th><th class="n">Neuro</th><th>Dominant, purity</th></tr></thead><tbody>
+<tr><td>Module_1</td><td class="n">34</td><td class="n">1</td><td class="n">1</td><td><span class="cat ca">cancer</span> 0.944</td></tr>
+<tr><td>Module_2</td><td class="n">1</td><td class="n">0</td><td class="n">8</td><td><span class="cat ne">neurological</span> 0.889</td></tr>
+<tr><td>Module_4</td><td class="n">0</td><td class="n">6</td><td class="n">1</td><td><span class="cat cv">cardiovascular</span> 0.857</td></tr>
+<tr><td>Module_8</td><td class="n">0</td><td class="n">3</td><td class="n">2</td><td><span class="cat cv">cardiovascular</span> 0.600</td></tr>
+</tbody></table></div>
+<p class="note">Top four of ten; the other six are 100% one category.</p></div>
+</div>
+</div></section>
+
+<section class="band stage alt" id="mondo"><div class="wrap">
+<span class="nb">Notebooks 1.1-mondo, 1.2–1.5 (MONDO), 1.11 MONDO similarity</span>
+<h2>A second run asks whether each module's members also mean similar things</h2>
+<p>Sharing variants is one kind of similarity: shared cause. MONDO, a disease ontology, offers a second kind: shared meaning. OLS (the EBI Ontology Lookup Service) publishes a vector for each MONDO term, and its similarity score is <code>(1 + cos) / 2</code> over those vectors. So the pipeline re-keys diseases on MONDO, rebuilds the modules, and scores every pair inside each module locally: 1,190,928 pairs in under 10 s, against roughly a day of API calls. 300 pairs are re-checked against the live tool on every run (max deviation 6.0e-7).</p>
+<div class="two" style="margin-top:10px">
+<figure class="fig">
+<svg viewBox="0 0 520 280" role="img" aria-label="Single linkage chains A to C through B even though A and C are dissimilar; complete linkage keeps A and C apart.">
+<g font-size="13">
+<text x="130" y="24" text-anchor="middle" font-weight="600">Single linkage</text><text x="390" y="24" text-anchor="middle" font-weight="600">Complete linkage (used)</text>
+<line x1="260" y1="36" x2="260" y2="270" stroke="var(--rule)"/>
+<rect x="24" y="100" width="212" height="80" rx="40" fill="var(--carf)" stroke="var(--car)" stroke-dasharray="5 4"/>
+<rect x="290" y="100" width="128" height="80" rx="40" fill="var(--pruf)" stroke="var(--pru)"/><rect x="432" y="110" width="56" height="60" rx="28" fill="var(--pruf)" stroke="var(--pru)"/>
+<g stroke="currentColor" stroke-width="2"><line x1="60" y1="140" x2="130" y2="140"/><line x1="130" y1="140" x2="200" y2="140"/><line x1="320" y1="140" x2="390" y2="140"/></g>
+<line x1="390" y1="140" x2="460" y2="140" stroke="currentColor" stroke-width="2" stroke-dasharray="4 4" stroke-opacity=".5"/>
+<g fill="var(--bg)" stroke="currentColor" stroke-width="1.6"><circle cx="60" cy="140" r="13"/><circle cx="130" cy="140" r="13"/><circle cx="200" cy="140" r="13"/><circle cx="320" cy="140" r="13"/><circle cx="390" cy="140" r="13"/><circle cx="460" cy="140" r="13"/></g>
+<g text-anchor="middle" style="stroke:none"><text x="60" y="145">A</text><text x="130" y="145">B</text><text x="200" y="145">C</text><text x="320" y="145">A</text><text x="390" y="145">B</text><text x="460" y="145">C</text></g>
+<g text-anchor="middle"><text x="95" y="86">0.9</text><text x="165" y="86">0.9</text><text x="355" y="86">0.9</text><text x="425" y="86">0.9</text>
+<text x="130" y="214">one group, though</text><text x="130" y="232">A–C is only 0.5</text>
+<text x="390" y="214">every pair inside</text><text x="390" y="232">a group is ≥ 0.85</text></g>
+</g></svg>
+<figcaption>Within each module, terms are grouped by complete linkage cut at 0.85. A module that splits into two or more subclusters is flagged for a person to inspect. A tool score of 0.85 is a cosine of 0.70.</figcaption>
+</figure>
+<div>
+<table><thead><tr><th></th><th class="n">MedGen</th><th class="n">MONDO</th></tr></thead><tbody>
+<tr><td>Alleles in graph</td><td class="n">286,393</td><td class="n">274,813</td></tr>
+<tr><td>Disease nodes</td><td class="n">10,090</td><td class="n">8,298</td></tr>
+<tr><td>Modules, variant/Jaccard, r = 1.0</td><td class="n">3,010</td><td class="n">3,198</td></tr>
+<tr><td>Largest module, share of linked</td><td class="n">10.1%</td><td class="n">5.7%</td></tr>
+</tbody></table>
+<div class="sub" style="margin-top:18px">Modules with ≥ 2 terms flagged for inspection, of 590</div>
+<div class="bars">
+<div class="bar"><span>at 0.80</span><div class="t"><span style="width:62.5%"></span></div><span class="v">369</span></div>
+<div class="bar"><span>at 0.85 (used)</span><div class="t"><span class="c" style="width:73.6%"></span></div><span class="v">434</span></div>
+<div class="bar"><span>at 0.90</span><div class="t"><span style="width:86.3%"></span></div><span class="v">509</span></div>
+</div>
+<p style="margin-top:14px;font-size:16px">The MONDO graph is a strict subset of the MedGen one (4.0% fewer alleles). <em>Inborn genetic diseases</em> has no MONDO term, which is why the largest module shrinks. Flagging is size-driven by design: one stray term is enough to split a module under complete linkage. The MedGen artifacts are untouched: MONDO writes to <code>data/mondo/</code> and <code>reports/mondo/</code>, selected with <code>CLINVAR_VOCAB=MONDO</code>.</p>
+</div>
+</div>
+</div></section>
+
+<section class="band stage" id="outputs"><div class="wrap">
+<h2>What comes out: views, tables, an audit and a few side tools</h2>
+<div class="grid3">
+<div class="card"><h3>Interactive graphs (1.7, 1.10)</h3><p>Six HTML files from 1.7: View A shows modules as nodes, View B every disease coloured by module. Node size is log degree; the top 20 by betweenness get a black ring. 1.10 draws only the 93 labelled diseases; double-click to drill into a category.</p></div>
+<div class="card"><h3>Disease explorer</h3><p><code>disease_explorer/index.html</code>: search a disease, gene or variant and see what it links to. Built by <code>scripts/build_disease_explorer_data.py</code> in about 13 s. Variant links are walked in the browser, since one disease alone holds 24,065 alleles.</p></div>
+<div class="card"><h3>Excel tables (2.1)</h3><p>Six CSVs in <code>reports/tables/</code>, one row per thing, never a list in a cell: modules, module diseases, genes and variants, gene–disease and variant–disease. Sort on <code>ModuleNum</code>, not <code>ModuleLabel</code>.</p></div>
+<div class="card"><h3>Manuscript audit (2.0)</h3><p>All 38 numbers in the 24-page manuscript, regenerated from stored artifacts with the source of each named.</p>
+<div style="display:flex;height:22px;border-radius:3px;overflow:hidden;margin-top:4px" role="img" aria-label="38 claims: 9 reproduced, 21 changed, 2 redefined, 3 not implemented, 3 contradictions">
+<span style="flex:9;background:var(--pru)"></span><span style="flex:21;background:var(--pruf)"></span><span style="flex:2;background:var(--mute)"></span><span style="flex:3;background:var(--rule)"></span><span style="flex:3;background:var(--car)"></span></div>
+<p class="note">9 reproduced · 21 changed · 2 redefined · 3 not implemented · 3 contradictions</p></div>
+<div class="card"><h3>Gene overview script</h3><p><code>scripts/gene_overview.py PCSK9</code> fetches a GeneCards-like summary from NCBI Gene, Open Targets, ClinVar and Reactome. Batch mode over every gene in the graph is resumable.</p></div>
+<div class="card"><h3>Cardiovascular thread</h3><p><code>export_mondo_cvd_terms.py</code> pulls <code>MONDO:0004995</code> <em>cardiovascular disorder</em> and its 1,628 descendants from OLS4; <code>filter_linked_variants_by_mondo.py</code> filters variants by that list; 2.2 trims a CVD variant list to three columns.</p></div>
+</div>
+</div></section>
+
+<section class="band stage alt" id="notebooks"><div class="wrap">
+<h2>Each notebook reads the one before it, so the series resumes at any step</h2>
+<p>In the MedGen series only 0.1 and 1.1 read the raw ClinVar files (1.1-mondo does the same for the MONDO run; 1.9 also reads the hand-label file). Everything else reads stored Parquet from earlier steps. There is no automatic cache invalidation: re-running a notebook <em>is</em> the invalidation.</p>
+<div class="scrollx"><table class="stack"><thead><tr><th>Notebook</th><th>Does</th><th>Writes (main)</th><th class="n">Runtime</th></tr></thead><tbody id="nbtab"></tbody></table></div>
+<p class="note">Runtimes from cell execution metadata. 1.8's wall clock spans a suspended session; its own compute total is 738 s for the centrality re-runs.</p>
+</div></section>
+
+<section class="band stage" id="guards"><div class="wrap">
+<h2>The pipeline halts itself when an assumption breaks</h2>
+<p>Most of the trust in the result comes from assertions that stop a run, not from reading outputs. Each one encodes a mistake that was made, or nearly made.</p>
+<div class="scrollx"><table class="stack"><thead><tr><th>Check</th><th>What it catches</th><th>Where</th></tr></thead><tbody id="guardtab"></tbody></table></div>
+</div></section>
+
+<section class="band stage alt" id="limits"><div class="wrap">
+<h2>Known limits, and the sixteen decisions behind the design</h2>
+<p>Both lists are kept because a reader deserves to know what was weighed and rejected, and what was never looked at.</p>
+<details open><summary>Limitations, measured</summary>
+<div class="scrollx"><table class="stack"><thead><tr><th>Limitation</th><th class="n">Size</th></tr></thead><tbody id="limtab"></tbody></table></div>
+</details>
+<details><summary>Decision log, one line each</summary>
+<div class="scrollx"><table class="stack"><thead><tr><th>#</th><th>Decision</th><th>Because</th></tr></thead><tbody id="dectab"></tbody></table></div>
+<p class="note" style="font-size:14px">Full entries with evidence: <code>references/pipeline_decisions.md</code>.</p>
+</details>
+</div></section>
+
+<section class="band stage" id="glossary"><div class="wrap">
+<h2>Words you'll meet</h2>
+<div class="grid3" id="gloss"></div>
+</div></section>
+
+<footer class="band foot"><div class="wrap">Sources: <code>clinvar_pipeline/README.md</code>, <code>references/pipeline_decisions.md</code>, <code>reports/*.md</code>, <code>reports/pipeline_counts.csv</code>, <code>reports/leiden_resolution_sensitivity.csv</code>. ClinVar <code>variant_summary.txt</code> downloaded 06 aug 2026. The toy example's variants and diseases are made up to show the arithmetic.</div></footer>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=n=>n.toLocaleString('en-US');
+
+/* transit map stations: x, name, count, label above (1) or below (0) */
+const st=[[60,'Raw file','9,035,842 rows',1],[200,'1.1 Filter','353,630 alleles',0],[340,'1.1 Link to diseases','427,626 associations',1],[500,'1.3 Bipartite ×2','allele and gene',0],[660,'1.4 Projection','37,998 pairs',0],[820,'1.5 Leiden','3,010 modules',1],[980,'1.6 Centrality','per disease and module',0],[1140,'1.7 Views','6 HTML graphs',1]];
+$('stations').innerHTML=st.map(([x,a,b,up])=>`<circle cx="${x}" cy="210" r="13" fill="var(--bg)" stroke="var(--pru)" stroke-width="5"/><text x="${x}" y="${up?180:248}" text-anchor="${x<100?'start':x>1100?'end':'middle'}" dx="${x<100?-14:x>1100?14:0}" font-weight="600">${esc(a)}</text><text x="${x}" y="${up?162:266}" text-anchor="${x<100?'start':x>1100?'end':'middle'}" dx="${x<100?-14:x>1100?14:0}" fill="var(--mute)">${esc(b)}</text>`).join('');
+
+/* toy */
+const D={A:[1,2,3],B:[2,3,4],C:[5,6],D:[6,7,8],E:[9]};
+const vx=[0,40,80,120,160,210,250,290,330,370], dx={A:80,B:150,C:230,D:300,E:370};
+const pp={A:[490,110],B:[620,110],C:[490,230],D:[630,230],E:[720,170]};
+$('tedges').innerHTML=Object.entries(D).flatMap(([d,vs])=>vs.map(v=>`<line class="e" data-d="${d}" data-v="${v}" x1="${vx[v]}" y1="78" x2="${dx[d]}" y2="246"/>`)).join('');
+$('tvars').innerHTML=vx.slice(1).map((x,i)=>`<g class="v" data-v="${i+1}"><circle cx="${x}" cy="66" r="12"/><text x="${x}" y="70.5" text-anchor="middle" font-size="12" style="stroke:none">${i+1}</text></g>`).join('');
+$('tdis').innerHTML=Object.keys(D).map(d=>`<g class="d" data-d="${d}"><rect x="${dx[d]-18}" y="246" width="36" height="30" rx="4"/><text x="${dx[d]}" y="266" text-anchor="middle" font-size="14" font-weight="600">${d}</text></g>`).join('');
+const inter=(a,b)=>D[a].filter(v=>D[b].includes(v));
+const prs=[['A','B'],['C','D']];
+$('proj').innerHTML=`<rect x="458" y="78" width="194" height="64" rx="32" fill="var(--pale)" stroke="var(--rule)"/><rect x="458" y="198" width="204" height="64" rx="32" fill="var(--pale)" stroke="var(--rule)"/><rect x="690" y="140" width="60" height="60" rx="30" fill="var(--pale)" stroke="var(--rule)"/>`+
+prs.map(([a,b])=>{const n=inter(a,b).length,j=n/(D[a].length+D[b].length-n);return `<line class="pe" data-p="${a}${b}" x1="${pp[a][0]}" y1="${pp[a][1]}" x2="${pp[b][0]}" y2="${pp[b][1]}" stroke-width="${(2+j*12).toFixed(1)}"/><text x="${(pp[a][0]+pp[b][0])/2}" y="${pp[a][1]-40}" text-anchor="middle" font-size="12">J = ${j.toFixed(2)}</text>`}).join('')+
+Object.keys(D).map(d=>`<g class="d" data-d="${d}"><rect x="${pp[d][0]-18}" y="${pp[d][1]-15}" width="36" height="30" rx="4"/><text x="${pp[d][0]}" y="${pp[d][1]+5}" text-anchor="middle" font-size="14" font-weight="600">${d}</text></g>`).join('')+
+`<text x="600" y="296" text-anchor="middle" font-size="12">3 modules; E is an isolate</text>`;
+const opts=[['A','B'],['C','D'],['A','C'],['D','E']];
+$('pairbtns').innerHTML=opts.map(([a,b],i)=>`<button class="btn" type="button" id="pair-${a}${b}" data-i="${i}" aria-pressed="false">${a} &amp; ${b}</button>`).join('');
+const toy=document.querySelector('.toy');
+function pick(i){
+  const [a,b]=opts[i],sh=inter(a,b),n=sh.length,sa=D[a].length,sb=D[b].length;
+  document.querySelectorAll('#pairbtns .btn').forEach(x=>x.setAttribute('aria-pressed',String(+x.dataset.i===i)));
+  toy.querySelectorAll('.e').forEach(e=>{const on=e.dataset.d===a||e.dataset.d===b;e.classList.toggle('hi',on);e.classList.toggle('sh',on&&sh.includes(+e.dataset.v))});
+  toy.querySelectorAll('.v').forEach(v=>v.classList.toggle('sh',sh.includes(+v.dataset.v)));
+  toy.querySelectorAll('.d').forEach(d=>d.classList.toggle('hi',d.dataset.d===a||d.dataset.d===b));
+  toy.querySelectorAll('.pe').forEach(p=>p.classList.toggle('hi',p.dataset.p===a+b));
+  const f=x=>n?x.toFixed(3):'–';
+  $('readout').innerHTML=[['NShared',n,1],['Size '+a,sa],['Size '+b,sb],['Jaccard',f(n/(sa+sb-n)),1],['Overlap '+a+'→'+b,f(n/sa)],['Overlap '+b+'→'+a,f(n/sb)],['OverlapMean',f((n/sa+n/sb)/2)]].map(([k,v,c])=>`<div>${esc(k)}<b class="${c?'c':''}">${esc(v)}</b></div>`).join('');
+  $('verdict').textContent=n
+    ?`${a} and ${b} share variant${n>1?'s':''} ${sh.join(' and ')}, so the pair is stored and becomes an edge. `+(sa===sb?'Same size, so both overlaps are equal.':`${a} and ${b} differ in size, so the two overlaps differ: that is the directional information OverlapMean averages.`)
+    :`${a} and ${b} share nothing, so no row is stored for this pair. That is why the real table holds 37,998 pairs, not 50.9 million.`;
+}
+$('pairbtns').addEventListener('click',e=>{const b=e.target.closest('.btn');if(b)pick(+b.dataset.i)});
+pick(0);
+
+/* funnel, from reports/pipeline_counts.csv */
+const fun=[['Raw rows',9035842],['GRCh38 only',4484143],['Pathogenic / likely',353727],['One row per allele',353630],['(allele, disease) rows',543293],['After placeholders',427626]];
+const lmin=5,lmax=Math.log10(9035842);
+$('funnel').innerHTML=fun.map(([k,v],i)=>`<div class="bar"><span>${k}</span><div class="t"><span class="${i===5?'c':''}" style="width:${((Math.log10(v)-lmin)/(lmax-lmin)*100).toFixed(1)}%"></span></div><span class="v">${fmt(v)}</span></div>`).join('');
+
+/* leiden, from reports/leiden_resolution_sensitivity.csv */
+const L=[['Variant · Jaccard',[17.28,13.61,10.12],3010,142,776,.5441],['Variant · OverlapMean',[30.62,19.92,9.23],2863,102,708,.5972],['Gene · Jaccard',[26.50,14.67,10.01],1620,93,891,.4475]];
+const rs=['0.2','0.5','1.0'],X=v=>(v/35*100).toFixed(1);
+$('leiden').innerHTML=L.map(([k,v])=>`<div class="drow"><span>${k}</span><div class="track">${v.map((p,i)=>`<span class="dot${i===2?' on':''}" style="left:${X(p)}%" title="r = ${rs[i]}: ${p}%"><span>${rs[i]}</span></span>`).join('')}</div></div>`).join('')+
+`<div class="drow ax"><span>r value above each dot</span><div class="track ax">${[0,10,20,30].map(t=>`<span style="left:${X(t)}%">${t}%</span>`).join('')}</div></div>`;
+$('leidentab').innerHTML=L.map(([k,,m,g,l,q])=>`<tr><td>${k}</td><td class="n">${fmt(m)}</td><td class="n">${g}</td><td class="n">${l}</td><td class="n">${q.toFixed(3)}</td></tr>`).join('');
+
+/* umbrella, from reports/umbrella_sensitivity.md (baseline and Tier B) */
+const U=[['Modularity, variant',[.5441,.5947],.5,.65,3,''],['Modularity, gene',[.4475,.5005],.4,.55,3,''],['Giant component, variant',[69.51,65.25],60,75,1,'%']];
+$('umb').innerHTML=U.map(([k,v,a,b,d,u])=>`<div class="drow"><span>${k}</span><div class="track">${v.map((p,i)=>`<span class="dot${i?' on':''}" style="left:${((p-a)/(b-a)*100).toFixed(1)}%"><span>${i?'Tier B ':'base '}${p.toFixed(d)}${u}</span></span>`).join('')}</div></div>`).join('');
+
+/* NMI null */
+{const s=$('nmi'),W=560,H=230,m=40,x=v=>m+v/0.6*(W-2*m),base=180,mu=.1954,sd=.0206;
+ let p='';for(let v=.11;v<=.28;v+=.0025){const y=base-120*Math.exp(-((v-mu)**2)/(2*sd*sd));p+=(p?'L':'M')+x(v).toFixed(1)+' '+y.toFixed(1)}
+ const ticks=[0,.1,.2,.3,.4,.5,.6].map(t=>`<line x1="${x(t)}" y1="${base}" x2="${x(t)}" y2="${base+5}" stroke="currentColor"/><text x="${x(t)}" y="${base+22}" text-anchor="middle" font-size="12">${t.toFixed(1)}</text>`).join('');
+ s.innerHTML=`<line x1="${m}" y1="${base}" x2="${W-m}" y2="${base}" stroke="currentColor"/>${ticks}<path d="${p}Z" fill="var(--pruf)" stroke="var(--pru)" stroke-width="2"/><line x1="${x(.2719)}" y1="${base}" x2="${x(.2719)}" y2="${base-70}" stroke="currentColor" stroke-dasharray="4 4"/><text x="${x(.2719)+6}" y="${base-58}" font-size="12">max 0.272</text><text x="${x(mu)}" y="${base-130}" text-anchor="middle" font-size="13" fill="var(--pru)" font-weight="600">chance 0.195</text><rect x="${x(.5344)-5}" y="${base-130}" width="10" height="130" fill="var(--car)"/><text x="${x(.5344)}" y="${base-140}" text-anchor="middle" font-size="13" fill="var(--car)" font-weight="600">observed 0.534</text><text x="${(x(.2719)+x(.5344))/2}" y="${base-90}" text-anchor="middle" font-size="13">z = 16.5</text><text x="${W/2}" y="${H-4}" text-anchor="middle" font-size="12">NMI, modules vs clinical categories</text>`;}
+
+/* notebooks */
+const NB=[['0.1 raw survey','Measures the raw file: columns, filter funnel, vocabularies, review status, origin','reports/raw_survey.md, 12 PNG','77 s + 14 s'],['1.1 link terms','Parse, filter, explode to (allele, CUI), attach names, drop placeholders','interim/linked_variants.parquet','53 s'],['1.2 basic statistics','Six count tables, degree distributions, gene-symbol validity','processed/disease_by_variant …','not recorded'],['1.3 bipartite graphs','Variant×disease and gene×disease graphs, bipartite centrality','interim/bipartite_edges_*','15 s'],['1.4 projection','Sparse disease pairs, four metrics, threshold sweep, hubs','interim/disease_pairs_*','6 s'],['1.5 cluster','Leiden at r ∈ {0.2, 0.5, 1.0}, module tables, heatmaps','processed/disease_modules_*','36 s'],['1.6 module centrality','Betweenness, closeness, strength, NbrMod per disease and module','processed/*_centrality_*','427 s'],['1.7 interactive graph','View A (modules) and View B (diseases)','figures/1.7_*.html','22 s'],['1.8 umbrella sensitivity','Re-runs 1.4–1.6 at Tier A and Tier B','reports/umbrella_sensitivity.md','738 s compute'],['1.9 disease categories','93 labelled diseases vs modules: NMI, purity, density','disease_category_analysis.md','not recorded'],['1.10 category graph','Interactive graph of the 93, drill-down per category','figures/1.10_category_graph.html','not recorded'],['1.1-mondo, then 1.2–1.5','The same series keyed on MONDO ids','data/mondo/…','54 s + 84 s'],['1.11 MONDO similarity','Within-module similarity, complete-linkage subclusters, flags','reports/mondo/tables/','50 s'],['2.0 manuscript values','Regenerates all 38 manuscript numbers from artifacts','manuscript_values.md, .csv','not recorded'],['2.1 Excel tables','Six one-row-per-thing CSVs','reports/tables/','not recorded'],['2.2 CVD gene names','Trims a CVD variant list to three columns','one CSV','not recorded']];
+$('nbtab').innerHTML=NB.map(r=>`<tr><td><b>${esc(r[0])}</b></td><td>${esc(r[1])}</td><td><code>${esc(r[2])}</code></td><td class="n">${esc(r[3])}</td></tr>`).join('');
+
+const G=[['Placeholder guard','Halts if a placeholder CUI vanishes, or if a placeholder name (e.g. none provided) comes back under a new CUI','1.1 cell 15'],['Conservation identity','Σ C(deg, 2) over entities must equal Σ NShared: 261,555 and 147,152','graph.conservation_identity'],['networkx cross-check','Independent projection on a 600-disease sample: NShared exact, Jaccard within 1e-12','1.4'],['Similarity, not distance','Weight must rise with NShared inside each (SizeA, SizeB) stratum, and 1 − weight must fail','graph.guarded_similarity'],['No hidden threshold','Leiden edge count must equal the pair count','1.5 cell 5'],['Reproducible Leiden','Vertices from sorted IDs, asserted; each partition computed twice; singletons equal isolates on all 9 runs','graph.leiden'],['Node sets kept apart','Gene diseases are a strict subset of variant diseases, differing by exactly 64','1.3'],['Gene symbol rule','Every gene table, and every list cell, passes valid_gene_symbol','genes.py, 1.2'],['Same working set for MONDO','MONDO funnel equals the MedGen funnel at every shared stage','1.1-mondo cell 3'],['Live OLS spot-check','300 within-module pairs against the live tool; max deviation 6.0e-7, none crosses a threshold','1.11 cell 4'],['Refactor checksums','38 pre-refactor artifact digests compared','1.8']];
+$('guardtab').innerHTML=G.map(r=>`<tr><td><b>${esc(r[0])}</b></td><td>${esc(r[1])}</td><td><code>${esc(r[2])}</code></td></tr>`).join('');
+
+const LM=[['Placeholder exclusion disconnects alleles that had no other disease','51,989 alleles · 15.1%'],['ReviewStatus never filtered: zero-star single submissions stay in (1 star would cost 9.7%, 2 stars 72.5%)','34,448 · 9.74%'],['Origin never examined: some alleles are somatic, many have no usable origin','0.76% somatic · 8.06% unknown'],['ClinVar collapses more than 5 conditions to “<n> conditions”, hiding the IDs, so breadth of the most pleiotropic variants is a lower bound','11,588 conditions · 1,453 variants'],['GeneSymbol reduced to its first symbol on multi-gene rows; how many survive the filter is unmeasured','31,132 raw rows'],['Category never filtered: findings remain as disease nodes','998 findings · 13,476 rows'],['CN517202 cited but absent from disease_names.txt (the files are versioned separately)','5,597 alleles · 1.03% (+1 for CN381063)'],['Gene-resolution betweenness is sampled (k = 1000)','median deviation 49.0%'],['Clinical validation covers hubs only','93 diseases · 0.92% of nodes']];
+$('limtab').innerHTML=LM.map(r=>`<tr><td>${esc(r[0])}</td><td class="n">${esc(r[1])}</td></tr>`).join('');
+
+const DC=[['Name source is disease_names.txt','MRCONSO cannot name any CN… concept; disease_names.txt is a strict superset, 5.6 MB vs 2.34 GB'],['Variant identity is AlleleID','The coordinate fuses 27,504 alleles (8.0%)'],['Three placeholders dropped by CUI, guarded by name','not provided alone carries 20.0% of rows'],['Category carried, not filtered','Real findings name modules; 1.7 needs the column to skip umbrellas'],['Gene symbol invalid only if “-” or it contains a space','A shape regex rejects real symbols such as A-GAMMA3\'E'],['Sparse pair storage, never N²','1.6 MB vs 1.33 GB; metrics are arithmetic on the triple'],['Cluster the full graph, no threshold','The old 0.98-quantile cut was 0.0 and dropped zero edges'],['Leiden r = 1.0, chosen structurally','quality() is not comparable across r; modularity rewards the hub shadow'],['Betweenness unweighted','networkx reads weight as cost'],['Similarity guard conditioned on sizes','The marginal version wrongly fails gene Jaccard (−0.068)'],['NbrMod is the connector test','High betweenness also marks pendant stalks'],['ReviewStatus left unfiltered','1 star is nearly free, 2 stars removes 72.5%; no defensible middle'],['Origin unexamined (a gap, not a decision)','8.06% have no usable origin, 10× the somatic share'],['MONDO run beside MedGen, not replacing it','Manuscript values and tables read the MedGen artifacts'],['Similarity computed locally from OLS vectors','Same score within 6e-7; seconds instead of a day of calls'],['Complete linkage at 0.85, swept at 0.80 and 0.90','Guarantees every pair in a subcluster clears the threshold']];
+$('dectab').innerHTML=DC.map((r,i)=>`<tr><td class="n">${i+1}</td><td>${esc(r[0])}</td><td>${esc(r[1])}</td></tr>`).join('');
+
+const GL=[['Allele / AlleleID','One specific DNA change. ClinVar gives each a stable ID; the pipeline uses it as the variant node.'],['P/LP','Pathogenic or likely pathogenic: ClinVar\'s classification that a variant causes disease.'],['GRCh38','The current human reference genome build. The file lists variants under both builds.'],['MedGen CUI','The ID ClinVar uses for a disease, such as C0950123. The identity of every disease node.'],['MONDO','A disease ontology: terms in a parent–child tree, with OLS vectors for meaning similarity.'],['Bipartite graph','Two node types, edges only between types: variants (or genes) to diseases.'],['Projection','Collapsing the bipartite graph onto diseases: two diseases are linked if they share an entity.'],['Jaccard','Shared over union of two sets. 1 means identical, 0 means nothing shared.'],['Leiden, module','An algorithm that groups densely linked nodes; each group is a module.'],['Modularity','How much denser the links inside modules are than chance predicts.'],['Betweenness','The share of shortest paths that pass through a node.'],['NbrMod','The number of distinct modules among a node\'s neighbours; the bridge test used here.'],['Umbrella term','A catch-all “disease” such as Inborn genetic diseases, linked to thousands of others.'],['NMI','Normalised mutual information: agreement between two groupings, from 0 to 1.'],['Complete linkage','Hierarchical clustering where a group\'s distance is its worst pair.']];
+$('gloss').innerHTML=GL.map(([k,v])=>`<div class="card"><h3>${esc(k)}</h3><p>${esc(v)}</p></div>`).join('');
+}
+</script>
+</body>
+</html>
