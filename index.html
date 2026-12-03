@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Resources</title>
+  <meta name="description" content="A small collection of hosted research tools." />
+  <style>
+    :root {
+      --bg: #f6f8f5;
+      --fg: #122014;
+      --muted: #5b6b5d;
+      --line: #d6ded5;
+      --accent: #005303;
+      --accent-hover: #003802;
+      --card: #ffffff;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #111812;
+        --fg: #e8eee8;
+        --muted: #93a395;
+        --line: #26332a;
+        --accent: #5fbf62;
+        --accent-hover: #86d888;
+        --card: #151d16;
+      }
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; }
+    body {
+      background: var(--bg);
+      color: var(--fg);
+      font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+    }
+    main {
+      flex: 1;
+      width: min(1100px, 100% - 3rem);
+      margin: 0 auto;
+      padding: clamp(4rem, 12vh, 9rem) 0 4rem;
+    }
+    h1 {
+      font-size: clamp(3.5rem, 11vw, 8.5rem);
+      line-height: 0.95;
+      letter-spacing: -0.045em;
+      font-weight: 800;
+      margin: 0 0 1.5rem;
+    }
+    h1 .dot { color: var(--accent); }
+    .lede {
+      font-size: clamp(1.25rem, 2.4vw, 1.75rem);
+      color: var(--muted);
+      max-width: 34ch;
+      line-height: 1.4;
+      margin: 0 0 clamp(3rem, 8vh, 5.5rem);
+    }
+    .project {
+      border-top: 1px solid var(--line);
+      padding-top: 1.75rem;
+    }
+    .project-name {
+      font-size: 1rem;
+      text-transform: uppercase;
+      letter-spacing: 0.14em;
+      color: var(--muted);
+      font-weight: 600;
+      margin: 0 0 1rem;
+    }
+    ul { list-style: none; margin: 0; padding: 0; }
+    a.resource {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1.5rem;
+      text-decoration: none;
+      color: inherit;
+      padding: 1.5rem 0;
+      border-bottom: 1px solid var(--line);
+    }
+    .resource-title {
+      display: block;
+      font-size: clamp(2rem, 5vw, 3.5rem);
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      line-height: 1.05;
+      transition: color 150ms ease;
+    }
+    .resource-desc {
+      display: block;
+      font-size: clamp(1.05rem, 1.8vw, 1.3rem);
+      color: var(--muted);
+      margin-top: 0.5rem;
+    }
+    .arrow {
+      font-size: clamp(2rem, 5vw, 3.5rem);
+      color: var(--accent);
+      transition: transform 180ms ease;
+      flex-shrink: 0;
+    }
+    a.resource:hover .resource-title,
+    a.resource:focus-visible .resource-title { color: var(--accent-hover); }
+    a.resource:hover .arrow,
+    a.resource:focus-visible .arrow { transform: translateX(0.4rem); }
+    a.resource:focus-visible {
+      outline: 3px solid var(--accent);
+      outline-offset: 6px;
+      border-radius: 4px;
+    }
+    footer {
+      width: min(1100px, 100% - 3rem);
+      margin: 0 auto;
+      padding: 2rem 0 2.5rem;
+      font-size: 1rem;
+      color: var(--muted);
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .arrow, .resource-title { transition: none; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Resources<span class="dot">.</span></h1>
+    <p class="lede">Tools and data.</p>
+
+    <section class="project" aria-labelledby="p-clinvar">
+      <h2 class="project-name" id="p-clinvar">ClinVar</h2>
+      <ul>
+        <li>
+          <a class="resource" href="clinvar/network_visualiser/">
+            <span>
+              <span class="resource-title">Network visualiser</span>
+              <span class="resource-desc">Explore how diseases, genes and variants link up in ClinVar.</span>
+            </span>
+            <span class="arrow" aria-hidden="true">&rarr;</span>
+          </a>
+        </li>
+      </ul>
+    </section>
+  </main>
+  <footer>Goomany M. Isfaaq</footer>
+</body>
+</html>
