@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ClinVar network explorer (test page)</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body class="viz-root">
+  <header class="appbar">
+    <div class="brand">
+      <span class="brand-name">Gen2phen</span>
+      <span class="brand-sep" aria-hidden="true">/</span>
+      <h1>ClinVar network explorer</h1>
+      <span class="tag">Test page</span>
+    </div>
+  </header>
+
+  <div class="toolbar" role="group" aria-label="Network controls">
+    <div class="search">
+      <label for="q" class="visually-hidden">Search for a disease, gene or variant</label>
+      <input id="q" type="search" autocomplete="off" spellcheck="false"
+             placeholder="Disease, gene or variant (e.g. cardiomyopathy, BRCA2, c.5946del)"
+             role="combobox" aria-expanded="false" aria-controls="results" aria-autocomplete="list" />
+      <ul id="results" role="listbox" hidden></ul>
+    </div>
+
+    <div class="field" id="to-seg" hidden>
+      <span class="field-label" id="to-label">Links to</span>
+      <div class="seg" role="radiogroup" aria-labelledby="to-label">
+        <label><input type="radio" name="to" value="disease" checked /> <span>Diseases</span></label>
+        <label><input type="radio" name="to" value="gene" /> <span>Genes</span></label>
+        <label><input type="radio" name="to" value="variant" /> <span>Variants</span></label>
+      </div>
+    </div>
+
+    <div class="field" id="layer-seg">
+      <span class="field-label" id="layer-label">Via</span>
+      <div class="seg" role="radiogroup" aria-labelledby="layer-label">
+        <label><input type="radio" name="layer" value="variant" checked /> <span>Shared variants</span></label>
+        <label><input type="radio" name="layer" value="gene" /> <span>Shared genes</span></label>
+      </div>
+    </div>
+
+    <label class="field">
+      <span class="field-label">Top</span>
+      <input id="topn" type="range" min="5" max="200" step="5" value="40" />
+      <output id="topn-out" class="num-out">40</output>
+    </label>
+
+    <label class="field check"><input id="mesh" type="checkbox" /> <span>Links between neighbours</span></label>
+  </div>
+
+  <main>
+    <section class="graph-wrap" aria-label="Network graph">
+      <div class="statusbar">
+        <button id="back" type="button" disabled title="Back to the previous selection">&larr; Back</button>
+        <p id="status" class="visually-hidden" aria-live="polite"></p>
+      </div>
+      <div class="canvas">
+        <svg id="graph" role="img" aria-labelledby="status"></svg>
+        <div id="empty" class="empty" hidden></div>
+        <div id="tip" class="tip" role="tooltip" hidden></div>
+        <p class="hint">Drag: move · Scroll: zoom · Click: re-centre</p>
+        <div class="dock" id="dock">
+          <section class="legend-pop" id="legend-pop" role="dialog" aria-labelledby="legend-title" hidden>
+            <div class="legend-head">
+              <h2 id="legend-title">Legend</h2>
+              <button type="button" id="legend-close" class="legend-close" aria-label="Close legend">&times;</button>
+            </div>
+            <ul id="legend-list" class="legend"></ul>
+          </section>
+          <button type="button" id="legend-toggle" class="legend-toggle" aria-controls="legend-pop" aria-expanded="false">Legend</button>
+        </div>
+      </div>
+    </section>
+
+    <aside class="panel">
+      <section class="block" id="detail" aria-label="Selected item"></section>
+
+      <section class="block block-table" aria-label="Linked items table">
+        <div class="table-head">
+          <h2 id="table-title">Linked diseases</h2>
+          <button type="button" id="csv" class="csv-btn" disabled
+                  title="Download the rows in this table as a CSV file">Download CSV</button>
+        </div>
+        <div class="table-wrap">
+          <table id="table">
+            <thead><tr>
+              <th scope="col" id="th-name">Disease</th>
+              <th scope="col" class="num" id="th-shared">Shared</th>
+              <th scope="col" class="num" id="th-jac" title="Shared / union of the two sets">Jaccard</th>
+              <th scope="col" class="num" id="th-links" title="How many it links to in total">Links</th>
+            </tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
+
+      <p class="source visually-hidden" id="source"></p>
+    </aside>
+  </main>
+
+  <script src="vendor/d3.v7.min.js"></script>
+  <script src="network_data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
